@@ -3,6 +3,8 @@ import express, { type Request, type Response } from 'express';
 import { AppDataSource } from '../data-source.js';
 import { Situations } from '../entities/Situations.js';
 import { PaginationService } from '../services/PaginationServices.js';
+import  *  as  yup  from  'yup' ;
+import { Not } from 'typeorm';
 
 //Criar a aplicação Express
 const router = express.Router ();
@@ -60,7 +62,23 @@ router.get("/situations/:id", async (req:Request, res:Response)=> {
 router.post("/situations", async (req:Request, res:Response)=> {
     try {
         var data = req.body;
+
+        const schema = yup.object().shape({
+            nameSituation: yup.string().required("O campo nome é obrigatório.")
+            .min(3, "O campo nome deve ter no mínimo 3 caracteres."),
+        });
+        await schema.validate(data, { abortEarly: false });
+
         const SituationRepository = AppDataSource.getRepository(Situations);
+
+        const existingSituation = await SituationRepository.findOne({ where: { nameSituation: data.nameSituation } });
+        if (existingSituation) {
+            res.status(400).json({
+                mensagem: "Situação já cadastrada com esse nome!",
+            });
+            return;
+        }
+
         const newSituation = SituationRepository.create(data);
         await SituationRepository.save(newSituation);
         res.status(201).json({
@@ -68,6 +86,15 @@ router.post("/situations", async (req:Request, res:Response)=> {
             situations: newSituation,
         });
     } catch (error) {
+
+        if (error instanceof yup.ValidationError) {
+            res.status(400).json({
+                mensagem: "Erro de validação!",
+                errors: error.errors,
+            })
+            return;
+        }
+
         res.status(500).json({
             mensagem: "Erro ao cadastrar situação!",
             error: error,
@@ -80,11 +107,33 @@ router.put("/situations/:id", async (req:Request, res:Response)=> {
     try {
         const id = req.params.id as string;
         var data = req.body;
+
+         const schema = yup.object().shape({
+            nameSituation: yup.string().required("O campo nome é obrigatório.")
+            .min(3, "O campo nome deve ter no mínimo 3 caracteres."),
+        });
+        await schema.validate(data, { abortEarly: false });
+
         const SituationRepository = AppDataSource.getRepository(Situations); 
+
+        
+
         const situations = await SituationRepository.findOneBy({id: parseInt(id)});
         if (!situations) {
             res.status(404).json({
                 mensagem: "Situação não encontrada!",
+            });
+            return;
+        }
+
+        
+        const existingSituation = await SituationRepository.findOne({
+             where: {
+                 nameSituation: data.nameSituation, 
+                id: Not(parseInt(id))} });
+        if (existingSituation) {
+            res.status(400).json({
+                mensagem: "Situação já cadastrada com esse nome!",
             });
             return;
         }
@@ -100,6 +149,15 @@ router.put("/situations/:id", async (req:Request, res:Response)=> {
         situations: updatedSituation,
        });
     }catch (error) {
+
+        if (error instanceof yup.ValidationError) {
+            res.status(400).json({
+                mensagem: "Erro de validação!",
+                errors: error.errors,
+            })
+            return;
+        }
+
         res.status(500).json({
             mensagem: "Erro ao atualizar situações!",
             error: error,

@@ -94,3 +94,6 @@ Executar as seeds para cadastrar registro de teste nas tabelas no banco de dados
 
 node dist/run-seeds.js
 ...
+
+npm i yup
+...
