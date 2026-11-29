@@ -4,13 +4,17 @@ import { Products } from '../entities/Products.js';
 import { ProductCategories } from '../entities/ProductCategories.js';
 import { ProductSituations } from '../entities/ProductSituations.js';
 import { PaginationService } from '../services/PaginationServices.js';
+import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
+import { generateUniqueSlug } from '../services/SlugService.js';
 import * as yup from 'yup';
 
 const router = express.Router();
 
 // Schema do corpo (POST e PUT)
+// O slug não é enviado: é gerado automaticamente a partir do nome
 const productSchema = yup.object().shape({
     name: yup.string()
+        .trim()
         .required("O campo nome é obrigatório.")
         .min(3, "O campo nome deve ter no mínimo 3 caracteres."),
     productSituationId: yup.number()
@@ -24,25 +28,6 @@ const productSchema = yup.object().shape({
         .positive("O campo categoria deve ser maior que zero.")
         .required("O campo categoria é obrigatório."),
 });
-
-// Schema do parâmetro :id
-const idSchema = yup.number()
-    .typeError("O id deve ser um número.")
-    .integer("O id deve ser um número inteiro.")
-    .positive("O id deve ser maior que zero.")
-    .required("O id é obrigatório.");
-
-// Trata erros de validação (400) e erros inesperados (500)
-function handleError(res: Response, error: unknown, mensagem: string) {
-    if (error instanceof yup.ValidationError) {
-        res.status(400).json({
-            mensagem: "Erro de validação!",
-            errors: error.errors,
-        });
-        return;
-    }
-    res.status(500).json({ mensagem, error });
-}
 
 // Confere se a situação e a categoria informadas existem.
 // Retorna a mensagem de erro, ou null se estiver tudo certo.
@@ -64,8 +49,7 @@ async function checkRelations(situationId: number, categoryId: number): Promise<
 router.get("/products", async (req: Request, res: Response) => {
     try {
         const productRepository = AppDataSource.getRepository(Products);
-        const page = Number(req.query.page) || 1;
-        const limit = Number(req.query.limit) || 10;
+        const { page, limit } = await getPagination(req);
 
         const result = await PaginationService.paginate(productRepository, page, limit, { id: "DESC" });
 
@@ -117,7 +101,11 @@ router.post("/products", async (req: Request, res: Response) => {
         }
 
         const productRepository = AppDataSource.getRepository(Products);
-        const newProduct = productRepository.create(data);
+        const newProduct = productRepository.create({
+            ...data,
+            // Slug gerado a partir do nome (ex.: "Notebook Gamer Pro" → "notebook-gamer-pro")
+            slug: await generateUniqueSlug(productRepository, data.name),
+        });
         await productRepository.save(newProduct);
 
         res.status(201).json({
@@ -151,6 +139,11 @@ router.put("/products/:id", async (req: Request, res: Response) => {
             return;
         }
 
+        // Se o nome mudou, gera um novo slug (ignorando o próprio produto na checagem)
+        if (data.name !== product.name) {
+            product.slug = await generateUniqueSlug(productRepository, data.name, id);
+        }
+
         productRepository.merge(product, data);
         const updatedProduct = await productRepository.save(product);
 
@@ -175,11 +168,13 @@ router.delete("/products/:id", async (req: Request, res: Response) => {
             return;
         }
 
+        // remove() apaga o id da entidade, então guardamos antes
+        const deletedProduct = { ...product };
         await productRepository.remove(product);
 
         res.status(200).json({
             mensagem: "Produto excluído com sucesso!",
-            product,
+            product: deletedProduct,
         });
     } catch (error) {
         handleError(res, error, "Erro ao excluir produto!");

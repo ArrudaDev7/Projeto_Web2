@@ -3,12 +3,28 @@ import { AppDataSource } from '../data-source.js';
 import { Users } from '../entities/Users.js';
 import { Situations } from '../entities/Situations.js';
 import { PaginationService } from '../services/PaginationServices.js';
+import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
+import bcrypt from 'bcryptjs';
 import { Not } from 'typeorm';
 
 const router = express.Router();
 
-// Schema do corpo (POST e PUT)
+// Custo do hash da senha (quanto maior, mais seguro e mais lento). 10 é o padrão recomendado.
+const SALT_ROUNDS = 10;
+
+// Regras da senha (o bcrypt só considera os primeiros 72 bytes)
+const passwordRule = yup.string()
+    .min(6, "A senha deve ter no mínimo 6 caracteres.")
+    .max(72, "A senha deve ter no máximo 72 caracteres.");
+
+// Remove a senha do objeto antes de enviar na resposta
+function withoutPassword(user: Users) {
+    const { password, ...rest } = user;
+    return rest;
+}
+
+// Schema do corpo (campos comuns a POST e PUT)
 const userSchema = yup.object().shape({
     name: yup.string()
         .trim()
@@ -26,24 +42,18 @@ const userSchema = yup.object().shape({
         .required("O campo situação é obrigatório."),
 });
 
-// Schema do parâmetro :id
-const idSchema = yup.number()
-    .typeError("O id deve ser um número.")
-    .integer("O id deve ser um número inteiro.")
-    .positive("O id deve ser maior que zero.")
-    .required("O id é obrigatório.");
+// POST: senha obrigatória
+const createUserSchema = userSchema.shape({
+    password: passwordRule.required("O campo senha é obrigatório."),
+});
 
-// Trata erros de validação (400) e erros inesperados (500)
-function handleError(res: Response, error: unknown, mensagem: string) {
-    if (error instanceof yup.ValidationError) {
-        res.status(400).json({
-            mensagem: "Erro de validação!",
-            errors: error.errors,
-        });
-        return;
-    }
-    res.status(500).json({ mensagem, error });
-}
+// PUT /users/:id: edita nome, e-mail e situação (a senha tem rota própria)
+const updateUserSchema = userSchema;
+
+// PUT /users-password/:id: edita só a senha
+const updatePasswordSchema = yup.object().shape({
+    password: passwordRule.required("O campo senha é obrigatório."),
+});
 
 // Confere se nome/e-mail já existem (ignorando o próprio usuário no PUT).
 // Retorna a mensagem de erro, ou null se estiver tudo certo.
@@ -64,8 +74,7 @@ async function checkDuplicates(name: string, email: string, ignoreId?: number): 
 router.get("/users", async (req: Request, res: Response) => {
     try {
         const userRepository = AppDataSource.getRepository(Users);
-        const page = Number(req.query.page) || 1;
-        const limit = Number(req.query.limit) || 10;
+        const { page, limit } = await getPagination(req);
 
         const result = await PaginationService.paginate(userRepository, page, limit, { id: "DESC" });
 
@@ -80,10 +89,7 @@ router.get("/users/:id", async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const userRepository = AppDataSource.getRepository(Users);
-        const user = await userRepository.findOne({
-            where: { id },
-            relations: { situation: true },
-        });
+        const user = await userRepository.findOneBy({ id });
 
         if (!user) {
             res.status(404).json({ mensagem: "Usuário não encontrado!" });
@@ -102,7 +108,7 @@ router.get("/users/:id", async (req: Request, res: Response) => {
 // Cadastrar novo usuário (POST)
 router.post("/users", async (req: Request, res: Response) => {
     try {
-        const data = await userSchema.validate(req.body, {
+        const data = await createUserSchema.validate(req.body, {
             abortEarly: false,
             stripUnknown: true,
         });
@@ -123,24 +129,26 @@ router.post("/users", async (req: Request, res: Response) => {
         const newUser = userRepository.create({
             name: data.name,
             email: data.email,
+            // Criptografa a senha antes de salvar (grava só o hash, nunca o texto puro)
+            password: await bcrypt.hash(data.password, 10),
             situation: { id: data.situationId },
         });
         await userRepository.save(newUser);
 
         res.status(201).json({
             mensagem: "Usuário cadastrado com sucesso!",
-            user: newUser,
+            user: withoutPassword(newUser),
         });
     } catch (error) {
         handleError(res, error, "Erro ao cadastrar usuário!");
     }
 });
 
-// Atualizar usuário (PUT)
+// Atualizar usuário (PUT) — nome, e-mail e situação
 router.put("/users/:id", async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
-        const data = await userSchema.validate(req.body, {
+        const data = await updateUserSchema.validate(req.body, {
             abortEarly: false,
             stripUnknown: true,
         });
@@ -180,6 +188,35 @@ router.put("/users/:id", async (req: Request, res: Response) => {
     }
 });
 
+// Editar a senha do usuário (PUT)
+router.put("/users-password/:id", async (req: Request, res: Response) => {
+    try {
+        const id = await idSchema.validate(req.params.id);
+        const data = await updatePasswordSchema.validate(req.body, {
+            abortEarly: false,
+            stripUnknown: true,
+        });
+
+        const userRepository = AppDataSource.getRepository(Users);
+        const user = await userRepository.findOneBy({ id });
+        if (!user) {
+            res.status(404).json({ mensagem: "Usuário não encontrado!" });
+            return;
+        }
+
+        // Criptografa a nova senha antes de salvar
+        user.password = await bcrypt.hash(data.password, SALT_ROUNDS);
+        const updatedUser = await userRepository.save(user);
+
+        res.status(200).json({
+            mensagem: "Senha atualizada com sucesso!",
+            user: withoutPassword(updatedUser),
+        });
+    } catch (error) {
+        handleError(res, error, "Erro ao atualizar senha!");
+    }
+});
+
 // Remover usuário (DELETE)
 router.delete("/users/:id", async (req: Request, res: Response) => {
     try {
@@ -192,11 +229,13 @@ router.delete("/users/:id", async (req: Request, res: Response) => {
             return;
         }
 
+        // remove() apaga o id da entidade, então guardamos antes
+        const deletedUser = { ...user };
         await userRepository.remove(user);
 
         res.status(200).json({
             mensagem: "Usuário excluído com sucesso!",
-            user,
+            user: deletedUser,
         });
     } catch (error) {
         handleError(res, error, "Erro ao excluir usuário!");

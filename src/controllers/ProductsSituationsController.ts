@@ -2,6 +2,7 @@ import express, { type Request, type Response } from 'express';
 import { AppDataSource } from '../data-source.js';
 import { ProductSituations } from '../entities/ProductSituations.js';
 import { PaginationService } from '../services/PaginationServices.js';
+import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
 import { Not } from 'typeorm';
 
@@ -14,31 +15,11 @@ const productSituationSchema = yup.object().shape({
         .min(3, "O campo nome deve ter no mínimo 3 caracteres."),
 });
 
-// Schema do parâmetro :id
-const idSchema = yup.number()
-    .typeError("O id deve ser um número.")
-    .integer("O id deve ser um número inteiro.")
-    .positive("O id deve ser maior que zero.")
-    .required("O id é obrigatório.");
-
-// Trata erros de validação (400) e erros inesperados (500)
-function handleError(res: Response, error: unknown, mensagem: string) {
-    if (error instanceof yup.ValidationError) {
-        res.status(400).json({
-            mensagem: "Erro de validação!",
-            errors: error.errors,
-        });
-        return;
-    }
-    res.status(500).json({ mensagem, error });
-}
-
 // Listar
 router.get("/product-situations", async (req: Request, res: Response) => {
     try {
         const repo = AppDataSource.getRepository(ProductSituations);
-        const page = Number(req.query.page) || 1;
-        const limit = Number(req.query.limit) || 10;
+        const { page, limit } = await getPagination(req);
         const result = await PaginationService.paginate(repo, page, limit, { id: "DESC" });
         res.status(200).json(result);
     } catch (error) {
@@ -131,8 +112,10 @@ router.delete("/product-situations/:id", async (req: Request, res: Response) => 
             res.status(404).json({ mensagem: "Situação de produto não encontrada!" });
             return;
         }
+        // remove() apaga o id da entidade, então guardamos antes
+        const deletedItem = { ...item };
         await repo.remove(item);
-        res.status(200).json({ mensagem: "Excluído com sucesso!", item });
+        res.status(200).json({ mensagem: "Excluído com sucesso!", item: deletedItem });
     } catch (error) {
         handleError(res, error, "Erro ao excluir situação de produto!");
     }

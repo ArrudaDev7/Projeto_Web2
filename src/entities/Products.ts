@@ -10,6 +10,9 @@ export class Products {
     @Column({ type: "varchar", length: 255 })
     name!: string;
 
+    @Column({ type: "varchar", length: 255, unique: true })
+    slug!: string;
+
     // ADICIONE { type: "int" } AQUI:
     @Column({ type: "int" })
     productSituationId!: number;

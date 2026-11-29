@@ -2,6 +2,7 @@ import express, { type Request, type Response } from 'express';
 import { AppDataSource } from '../data-source.js';
 import { ProductCategories } from '../entities/ProductCategories.js';
 import { PaginationService } from '../services/PaginationServices.js';
+import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
 import { Not } from 'typeorm';
 
@@ -14,31 +15,11 @@ const productCategorySchema = yup.object().shape({
         .min(3, "O campo nome deve ter no mínimo 3 caracteres."),
 });
 
-// Schema do parâmetro :id
-const idSchema = yup.number()
-    .typeError("O id deve ser um número.")
-    .integer("O id deve ser um número inteiro.")
-    .positive("O id deve ser maior que zero.")
-    .required("O id é obrigatório.");
-
-// Trata erros de validação (400) e erros inesperados (500)
-function handleError(res: Response, error: unknown, mensagem: string) {
-    if (error instanceof yup.ValidationError) {
-        res.status(400).json({
-            mensagem: "Erro de validação!",
-            errors: error.errors,
-        });
-        return;
-    }
-    res.status(500).json({ mensagem, error });
-}
-
 // Listar com paginação
 router.get("/product-categories", async (req: Request, res: Response) => {
     try {
         const categoryRepository = AppDataSource.getRepository(ProductCategories);
-        const page = Number(req.query.page) || 1;
-        const limit = Number(req.query.limit) || 10;
+        const { page, limit } = await getPagination(req);
 
         const result = await PaginationService.paginate(categoryRepository, page, limit, { id: "DESC" });
 
@@ -148,11 +129,13 @@ router.delete("/product-categories/:id", async (req: Request, res: Response) => 
             return;
         }
 
+        // remove() apaga o id da entidade, então guardamos antes
+        const deletedCategory = { ...category };
         await categoryRepository.remove(category);
 
         res.status(200).json({
             mensagem: "Categoria excluída com sucesso!",
-            category,
+            category: deletedCategory,
         });
     } catch (error) {
         handleError(res, error, "Erro ao excluir categoria!");
