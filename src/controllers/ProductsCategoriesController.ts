@@ -4,6 +4,7 @@ import { ProductCategories } from '../entities/ProductCategories.js';
 import { PaginationService } from '../services/PaginationServices.js';
 import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
+import { verifyToken } from '../middlewares/authMiddlewares.js';
 import { Not } from 'typeorm';
 
 const router = express.Router();
@@ -16,7 +17,7 @@ const productCategorySchema = yup.object().shape({
 });
 
 // Listar com paginação
-router.get("/product-categories", async (req: Request, res: Response) => {
+router.get("/product-categories", verifyToken, async (req: Request, res: Response) => {
     try {
         const categoryRepository = AppDataSource.getRepository(ProductCategories);
         const { page, limit } = await getPagination(req);
@@ -30,7 +31,7 @@ router.get("/product-categories", async (req: Request, res: Response) => {
 });
 
 // Visualizar item cadastrado por ID
-router.get("/product-categories/:id", async (req: Request, res: Response) => {
+router.get("/product-categories/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const categoryRepository = AppDataSource.getRepository(ProductCategories);
@@ -51,7 +52,7 @@ router.get("/product-categories/:id", async (req: Request, res: Response) => {
 });
 
 // Cadastrar nova categoria (POST)
-router.post("/product-categories", async (req: Request, res: Response) => {
+router.post("/product-categories", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = await productCategorySchema.validate(req.body, {
             abortEarly: false,
@@ -81,7 +82,7 @@ router.post("/product-categories", async (req: Request, res: Response) => {
 });
 
 // Atualizar categoria (PUT)
-router.put("/product-categories/:id", async (req: Request, res: Response) => {
+router.put("/product-categories/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const data = await productCategorySchema.validate(req.body, {
@@ -118,7 +119,7 @@ router.put("/product-categories/:id", async (req: Request, res: Response) => {
 });
 
 // Remover categoria (DELETE)
-router.delete("/product-categories/:id", async (req: Request, res: Response) => {
+router.delete("/product-categories/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const categoryRepository = AppDataSource.getRepository(ProductCategories);

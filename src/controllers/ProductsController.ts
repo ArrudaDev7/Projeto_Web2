@@ -7,6 +7,7 @@ import { PaginationService } from '../services/PaginationServices.js';
 import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import { generateUniqueSlug } from '../services/SlugService.js';
 import * as yup from 'yup';
+import { verifyToken } from '../middlewares/authMiddlewares.js';
 
 const router = express.Router();
 
@@ -46,7 +47,7 @@ async function checkRelations(situationId: number, categoryId: number): Promise<
 }
 
 // Listar produtos com paginação
-router.get("/products", async (req: Request, res: Response) => {
+router.get("/products", verifyToken, async (req: Request, res: Response) => {
     try {
         const productRepository = AppDataSource.getRepository(Products);
         const { page, limit } = await getPagination(req);
@@ -60,7 +61,7 @@ router.get("/products", async (req: Request, res: Response) => {
 });
 
 // Visualizar produto por ID (trazendo categoria e situação relacionadas)
-router.get("/products/:id", async (req: Request, res: Response) => {
+router.get("/products/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const productRepository = AppDataSource.getRepository(Products);
@@ -87,7 +88,7 @@ router.get("/products/:id", async (req: Request, res: Response) => {
 });
 
 // Cadastrar novo produto (POST)
-router.post("/products", async (req: Request, res: Response) => {
+router.post("/products", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = await productSchema.validate(req.body, {
             abortEarly: false,
@@ -118,7 +119,7 @@ router.post("/products", async (req: Request, res: Response) => {
 });
 
 // Atualizar produto (PUT)
-router.put("/products/:id", async (req: Request, res: Response) => {
+router.put("/products/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const data = await productSchema.validate(req.body, {
@@ -157,7 +158,7 @@ router.put("/products/:id", async (req: Request, res: Response) => {
 });
 
 // Remover produto (DELETE)
-router.delete("/products/:id", async (req: Request, res: Response) => {
+router.delete("/products/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const productRepository = AppDataSource.getRepository(Products);

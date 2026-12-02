@@ -7,6 +7,7 @@ import { idSchema, getPagination, handleError } from '../services/ControllerHelp
 import * as yup from 'yup';
 import bcrypt from 'bcryptjs';
 import { Not } from 'typeorm';
+import { verifyToken } from '../middlewares/authMiddlewares.js';
 
 const router = express.Router();
 
@@ -71,7 +72,7 @@ async function checkDuplicates(name: string, email: string, ignoreId?: number): 
 }
 
 // Listar com paginação
-router.get("/users", async (req: Request, res: Response) => {
+router.get("/users", verifyToken, async (req: Request, res: Response) => {
     try {
         const userRepository = AppDataSource.getRepository(Users);
         const { page, limit } = await getPagination(req);
@@ -85,7 +86,7 @@ router.get("/users", async (req: Request, res: Response) => {
 });
 
 // Visualizar usuário por ID
-router.get("/users/:id", async (req: Request, res: Response) => {
+router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const userRepository = AppDataSource.getRepository(Users);
@@ -106,7 +107,7 @@ router.get("/users/:id", async (req: Request, res: Response) => {
 });
 
 // Cadastrar novo usuário (POST)
-router.post("/users", async (req: Request, res: Response) => {
+router.post("/users", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = await createUserSchema.validate(req.body, {
             abortEarly: false,
@@ -145,7 +146,7 @@ router.post("/users", async (req: Request, res: Response) => {
 });
 
 // Atualizar usuário (PUT) — nome, e-mail e situação
-router.put("/users/:id", async (req: Request, res: Response) => {
+router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const data = await updateUserSchema.validate(req.body, {
@@ -189,7 +190,7 @@ router.put("/users/:id", async (req: Request, res: Response) => {
 });
 
 // Editar a senha do usuário (PUT)
-router.put("/users-password/:id", async (req: Request, res: Response) => {
+router.put("/users-password/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const data = await updatePasswordSchema.validate(req.body, {
@@ -218,7 +219,7 @@ router.put("/users-password/:id", async (req: Request, res: Response) => {
 });
 
 // Remover usuário (DELETE)
-router.delete("/users/:id", async (req: Request, res: Response) => {
+router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const userRepository = AppDataSource.getRepository(Users);

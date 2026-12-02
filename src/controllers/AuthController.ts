@@ -42,6 +42,24 @@ router.post("/",async (req:Request, res:Response)=> {
     }
 })
 
-//Exportar a instrução da rota para ser utilizada em outros arquivos
+// Criar a rota para recuperar senha
+// Endereçon para acessar a rota: http://localhost:3000/recuperar-senha
+// A aplicação externa deve indicar que os dados em formato de objeto :Content-Type: application/json
+// Dados em formato de objeto
+/*{
+ "urlRecoverPassword": "http://localhost:3000/recuperar-senha",
+ "email": "admin@email.com"
+}
+*/
 
+router.post("/recuperar-senha", async (req: Request, res: Response) => {
+    try {
+        const { urlRecoverPassword, email } = req.body;
+    } catch (error: any) {
+        console.error("Erro ao recuperar senha:", error.message);
+        res.status(500).json({ mensagem: "Erro ao recuperar a senha do usuário!" });
+    }
+});
+
+//Exportar a instrução da rota para ser utilizada em outros arquivos
 export default router;

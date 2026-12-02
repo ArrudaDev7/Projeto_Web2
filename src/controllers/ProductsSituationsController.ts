@@ -4,6 +4,7 @@ import { ProductSituations } from '../entities/ProductSituations.js';
 import { PaginationService } from '../services/PaginationServices.js';
 import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
+import { verifyToken } from '../middlewares/authMiddlewares.js';
 import { Not } from 'typeorm';
 
 const router = express.Router();
@@ -16,7 +17,7 @@ const productSituationSchema = yup.object().shape({
 });
 
 // Listar
-router.get("/product-situations", async (req: Request, res: Response) => {
+router.get("/product-situations", verifyToken, async (req: Request, res: Response) => {
     try {
         const repo = AppDataSource.getRepository(ProductSituations);
         const { page, limit } = await getPagination(req);
@@ -28,7 +29,7 @@ router.get("/product-situations", async (req: Request, res: Response) => {
 });
 
 // Visualizar
-router.get("/product-situations/:id", async (req: Request, res: Response) => {
+router.get("/product-situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const repo = AppDataSource.getRepository(ProductSituations);
@@ -44,7 +45,7 @@ router.get("/product-situations/:id", async (req: Request, res: Response) => {
 });
 
 // Cadastrar
-router.post("/product-situations", async (req: Request, res: Response) => {
+router.post("/product-situations", verifyToken, async (req: Request, res: Response) => {
     try {
         const data = await productSituationSchema.validate(req.body, {
             abortEarly: false,
@@ -70,7 +71,7 @@ router.post("/product-situations", async (req: Request, res: Response) => {
 });
 
 // Atualizar
-router.put("/product-situations/:id", async (req: Request, res: Response) => {
+router.put("/product-situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const data = await productSituationSchema.validate(req.body, {
@@ -103,7 +104,7 @@ router.put("/product-situations/:id", async (req: Request, res: Response) => {
 });
 
 // Excluir
-router.delete("/product-situations/:id", async (req: Request, res: Response) => {
+router.delete("/product-situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const repo = AppDataSource.getRepository(ProductSituations);

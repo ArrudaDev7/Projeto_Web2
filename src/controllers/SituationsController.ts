@@ -5,6 +5,7 @@ import { Situations } from '../entities/Situations.js';
 import { PaginationService } from '../services/PaginationServices.js';
 import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
+import { verifyToken } from '../middlewares/authMiddlewares.js';
 import { Not } from 'typeorm';
 
 //Criar a aplicação Express
@@ -18,7 +19,7 @@ const situationSchema = yup.object().shape({
 });
 
 //Criar a Lista
-router.get("/situations", async (req: Request, res: Response) => {
+router.get("/situations", verifyToken, async (req: Request, res: Response) => {
     try {
         // Obter o repositório da entidade Situations
         const SituationRepository = AppDataSource.getRepository(Situations);
@@ -36,7 +37,7 @@ router.get("/situations", async (req: Request, res: Response) => {
 });
 
 //Criar a visualização de item cadastrado
-router.get("/situations/:id", async (req: Request, res: Response) => {
+router.get("/situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const SituationRepository = AppDataSource.getRepository(Situations);
@@ -57,7 +58,7 @@ router.get("/situations/:id", async (req: Request, res: Response) => {
 });
 
 //Criar a rota POST principal
-router.post("/situations", async (req: Request, res: Response) => {
+router.post("/situations", verifyToken, async (req: Request, res: Response) => {
     try {
         // stripUnknown descarta campos que não estão no schema (ex.: id, createdAt)
         const data = await situationSchema.validate(req.body, {
@@ -87,7 +88,7 @@ router.post("/situations", async (req: Request, res: Response) => {
 });
 
 //Atualizar o item cadastrado
-router.put("/situations/:id", async (req: Request, res: Response) => {
+router.put("/situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const data = await situationSchema.validate(req.body, {
@@ -134,7 +135,7 @@ router.put("/situations/:id", async (req: Request, res: Response) => {
 });
 
 //Remove o item cadastrado
-router.delete("/situations/:id", async (req: Request, res: Response) => {
+router.delete("/situations/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const SituationRepository = AppDataSource.getRepository(Situations);
