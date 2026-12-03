@@ -1,6 +1,7 @@
 import express, { type Request, type Response } from 'express';
 import { AppDataSource } from '../data-source.js';
 import { ProductSituations } from '../entities/ProductSituations.js';
+import { Products } from '../entities/Products.js';
 import { PaginationService } from '../services/PaginationServices.js';
 import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
@@ -113,6 +114,16 @@ router.delete("/product-situations/:id", verifyToken, async (req: Request, res: 
             res.status(404).json({ mensagem: "Situação de produto não encontrada!" });
             return;
         }
+        // Impedir a exclusão se houver produtos com esta situação
+        // (a chave estrangeira tem ON DELETE CASCADE: os produtos seriam apagados junto)
+        const productsCount = await AppDataSource.getRepository(Products).countBy({ productSituationId: id });
+        if (productsCount > 0) {
+            res.status(400).json({
+                mensagem: `Não é possível excluir: existem ${productsCount} produto(s) com esta situação!`,
+            });
+            return;
+        }
+
         // remove() apaga o id da entidade, então guardamos antes
         const deletedItem = { ...item };
         await repo.remove(item);

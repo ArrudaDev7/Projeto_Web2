@@ -8,7 +8,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 // Criar interface Request para receber o id do Usuário
-interface AuthenticatedRequest extends Request {
+export interface AuthenticatedRequest extends Request {
     user?: { id: number };
 }
 

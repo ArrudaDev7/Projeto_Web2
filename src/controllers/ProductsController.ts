@@ -52,7 +52,11 @@ router.get("/products", verifyToken, async (req: Request, res: Response) => {
         const productRepository = AppDataSource.getRepository(Products);
         const { page, limit } = await getPagination(req);
 
-        const result = await PaginationService.paginate(productRepository, page, limit, { id: "DESC" });
+        // Traz a categoria e a situação de cada produto
+        const result = await PaginationService.paginate(productRepository, page, limit, { id: "DESC" }, {
+            category: true,
+            situation: true,
+        });
 
         res.status(200).json(result);
     } catch (error) {

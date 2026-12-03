@@ -5,14 +5,10 @@ import { Situations } from '../entities/Situations.js';
 import { PaginationService } from '../services/PaginationServices.js';
 import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
-import bcrypt from 'bcryptjs';
 import { Not } from 'typeorm';
 import { verifyToken } from '../middlewares/authMiddlewares.js';
 
 const router = express.Router();
-
-// Custo do hash da senha (quanto maior, mais seguro e mais lento). 10 é o padrão recomendado.
-const SALT_ROUNDS = 10;
 
 // Regras da senha (o bcrypt só considera os primeiros 72 bytes)
 const passwordRule = yup.string()
@@ -77,7 +73,10 @@ router.get("/users", verifyToken, async (req: Request, res: Response) => {
         const userRepository = AppDataSource.getRepository(Users);
         const { page, limit } = await getPagination(req);
 
-        const result = await PaginationService.paginate(userRepository, page, limit, { id: "DESC" });
+        // Traz a situação de cada usuário
+        const result = await PaginationService.paginate(userRepository, page, limit, { id: "DESC" }, {
+            situation: true,
+        });
 
         res.status(200).json(result);
     } catch (error) {
@@ -90,7 +89,11 @@ router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = await idSchema.validate(req.params.id);
         const userRepository = AppDataSource.getRepository(Users);
-        const user = await userRepository.findOneBy({ id });
+        // Traz a situação relacionada ao usuário
+        const user = await userRepository.findOne({
+            where: { id },
+            relations: { situation: true },
+        });
 
         if (!user) {
             res.status(404).json({ mensagem: "Usuário não encontrado!" });
@@ -130,8 +133,8 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
         const newUser = userRepository.create({
             name: data.name,
             email: data.email,
-            // Criptografa a senha antes de salvar (grava só o hash, nunca o texto puro)
-            password: await bcrypt.hash(data.password, 10),
+            // Senha em texto puro: a entidade Users gera o hash ao salvar (@BeforeInsert)
+            password: data.password,
             situation: { id: data.situationId },
         });
         await userRepository.save(newUser);
@@ -205,8 +208,8 @@ router.put("/users-password/:id", verifyToken, async (req: Request, res: Respons
             return;
         }
 
-        // Criptografa a nova senha antes de salvar
-        user.password = await bcrypt.hash(data.password, SALT_ROUNDS);
+        // Nova senha em texto puro: a entidade Users gera o hash ao salvar (@BeforeUpdate)
+        user.password = data.password;
         const updatedUser = await userRepository.save(user);
 
         res.status(200).json({

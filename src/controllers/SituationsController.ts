@@ -2,6 +2,7 @@
 import express, { type Request, type Response } from 'express';
 import { AppDataSource } from '../data-source.js';
 import { Situations } from '../entities/Situations.js';
+import { Users } from '../entities/Users.js';
 import { PaginationService } from '../services/PaginationServices.js';
 import { idSchema, getPagination, handleError } from '../services/ControllerHelpers.js';
 import * as yup from 'yup';
@@ -143,6 +144,16 @@ router.delete("/situations/:id", verifyToken, async (req: Request, res: Response
         if (!situations) {
             res.status(404).json({
                 mensagem: "Situação não encontrada!",
+            });
+            return;
+        }
+
+        // Impedir a exclusão se houver usuários com esta situação
+        // (a chave estrangeira tem ON DELETE CASCADE: os usuários seriam apagados junto)
+        const usersCount = await AppDataSource.getRepository(Users).countBy({ situation: { id } });
+        if (usersCount > 0) {
+            res.status(400).json({
+                mensagem: `Não é possível excluir: existem ${usersCount} usuário(s) com esta situação!`,
             });
             return;
         }

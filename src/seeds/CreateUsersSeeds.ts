@@ -1,7 +1,6 @@
 import { DataSource } from 'typeorm';
 import { Users } from '../entities/Users.js';
 import { Situations } from '../entities/Situations.js';
-import bcrypt from 'bcryptjs';
 
 export default class CreateUsersSeeds {
     public async run(dataSource: DataSource): Promise<void> {
@@ -21,12 +20,15 @@ export default class CreateUsersSeeds {
         }
 
         // A entidade Users usa a relação "situation" (coluna situation_id), não um campo situationId
-        // Senha padrão dos usuários de exemplo: 123456 (gravada como hash)
-        const password = await bcrypt.hash('123456', 10);
-        const users = [
+        // Senha padrão dos usuários de exemplo: 123456
+        // O hash é gerado pela entidade Users ao salvar (@BeforeInsert). Para isso,
+        // os objetos precisam ser instâncias de Users (userRepository.create):
+        // com objetos literais simples o TypeORM não executa o @BeforeInsert
+        const password = '123456';
+        const users = userRepository.create([
             { name: 'Administrador', email: 'admin@email.com', password, situation: { id: situationActive.id } },
             { name: 'Usuário Teste', email: 'teste@email.com', password, situation: { id: situationActive.id } }
-        ];
+        ]);
         await userRepository.save(users);
         console.log('Seed de Users concluído com sucesso.');
     }
